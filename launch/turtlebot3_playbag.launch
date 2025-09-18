@@ -1,0 +1,47 @@
+<launch>
+  <param name="/use_sim_time" value="true"/>
+
+  <!-- Arguments -->
+  <arg name="model" default="waffle_pi"/>
+  <arg name="bag_name" default="fixed_slam_easy"/>
+  <arg name="output_bag_name" default="$(find turtlebot3_datasets)/data/ekf_draft.bag" />
+
+  <!-- Turtlebot3 -->
+  <include file="$(find turtlebot3_bringup)/launch/turtlebot3_remote.launch">
+    <arg name="model" value="$(arg model)" />
+  </include>
+
+  <!-- Map server -->
+
+  <!-- TF -->
+  <node pkg="tf" type="static_transform_publisher" name="odom_to_map" 
+	  args="0 0 0 0 0 0 1 odom map 100" />
+
+  <node name="odom_covariance_adder" pkg="turtlebot3_datasets" type="odom_covariance_adder.py" output="screen" />
+
+  <!-- ROSBAG playign and recording -->
+  <node pkg="rosbag" type="play" name="rosbag_player" 
+          args="--clock -r 3.0 $(find turtlebot3_datasets)/data/$(arg bag_name).bag"/>
+
+  <node pkg="rosbag" type="record" name="recorder" args="-O $(arg output_bag_name) /odometry/filtered /mocap_pose" />
+
+  <!-- Publish ground truth pose for the EKF at 1Hz -->
+  <node name="laser_tf_to_pose" pkg="turtlebot3_datasets" type="laser_tf_to_pose.py" output="screen" />
+
+  <!-- EKF robot localisation -->
+  <node pkg="robot_localization" type="ekf_localization_node" name="ekf">
+        <rosparam command="load" file="$(find turtlebot3_datasets)/config/ekf.yaml" />
+  </node>
+
+  <!-- AMCL-->
+
+  <!-- Groundtruth path -->
+
+  <!-- Estimated path -->
+
+  <!-- Position error publisher -->
+
+  <!-- rviz -->
+  <node pkg="rviz" type="rviz" name="rviz" required="true"/>
+
+</launch>
