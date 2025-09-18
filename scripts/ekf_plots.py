@@ -135,9 +135,9 @@ def plot_results(data_list: List[Dict[str, Any]], output_path: Path, title: str)
 
 def main():
     bag_files_to_process = [
-        '../data/ekf_odom_imu.bag',
-        '../data/ekf_full.bag',
-        '../data/ekf_draft.bag',
+        '../data/bags/ekf_odom_imu.bag',
+        '../data/bags/ekf_full.bag',
+        '../data/bags/ekf_tests.bag',
     ]
 
     if not bag_files_to_process:
@@ -153,7 +153,7 @@ def main():
         return
 
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    output_dir = output_parent_dir / f"analysis_plots_{timestamp}"
+    output_dir = output_parent_dir.parent / "plots" / f"analysis_plots_{timestamp}"
     output_dir.mkdir(parents=True, exist_ok=True)
     print(f"Saving plots to: {output_dir}\n")
 
@@ -178,7 +178,6 @@ def main():
         plot_results(all_plot_data, master_plot_path, "Combined EKF Performance Comparison")
 
     print("\nAnalysis complete. ✨")
-
 
 if __name__ == '__main__':
     main()
