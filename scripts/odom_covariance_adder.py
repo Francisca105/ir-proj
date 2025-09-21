@@ -31,18 +31,19 @@ def odom_callback(msg):
     #  0, 0, 0, Var(Roll), 0, 0,
     #  0, 0, 0, 0, Var(Pitch), 0,
     #  0, 0, 0, 0, 0, Var(Yaw)]
+    C = 0.001
     pose_covariance = np.zeros(36)
-    pose_covariance[0] = 5  # Variance in X position
-    pose_covariance[7] = 5  # Variance in Y position
-    pose_covariance[35] = 0.02 # Variance in Yaw orientation
+    pose_covariance[0] = C  # Variance in X position
+    pose_covariance[7] = C # Variance in Y position
+    pose_covariance[35] = C # Variance in Yaw orientation
 
     odom_with_covariance.pose.covariance = pose_covariance.tolist()
 
     # 3. Define and set the twist covariance (for linear and angular velocities)
     # This is also a 6x6 matrix. We'll set variances for linear X velocity and angular Z (Yaw) velocity.
     twist_covariance = np.zeros(36)
-    twist_covariance[0] = 0.1   # Variance in linear X velocity
-    twist_covariance[35] = 0.08 # Variance in angular Z (Yaw) velocity
+    twist_covariance[0] = C   # Variance in linear X velocity
+    twist_covariance[35] = C # Variance in angular Z (Yaw) velocity
 
     odom_with_covariance.twist.covariance = twist_covariance.tolist()
 

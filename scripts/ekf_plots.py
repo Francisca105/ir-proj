@@ -110,10 +110,10 @@ def plot_results(data_list: List[Dict[str, Any]], output_path: Path, title: str)
             linewidth=2.0
         )
         ax.fill_between(
-            ts, err - 3 * uncert, err + 3 * uncert,
+            ts, err - uncert, err + uncert,
             alpha=0.2,
             color=colors[i],
-            label=f"{label_prefix}3σ Uncertainty"
+            label=f"{label_prefix}σ Uncertainty"
         )
 
     ax.set_title(title, weight='bold')
@@ -135,9 +135,8 @@ def plot_results(data_list: List[Dict[str, Any]], output_path: Path, title: str)
 
 def main():
     bag_files_to_process = [
-        '../data/bags/ekf_odom_imu.bag',
-        '../data/bags/ekf_full.bag',
-        '../data/bags/ekf_tests.bag',
+        '../data/bags/ekf_no_mocap.bag',
+        '../data/bags/ekf_with_mocap.bag',
     ]
 
     if not bag_files_to_process:
