@@ -31,7 +31,7 @@ def odom_callback(msg):
     #  0, 0, 0, Var(Roll), 0, 0,
     #  0, 0, 0, 0, Var(Pitch), 0,
     #  0, 0, 0, 0, 0, Var(Yaw)]
-    C = 0.001
+    C = 0.1
     pose_covariance = np.zeros(36)
     pose_covariance[0] = C  # Variance in X position
     pose_covariance[7] = C # Variance in Y position
