@@ -26,7 +26,7 @@
 
   <!-- ROSBAG playing and recording -->
   <node pkg="rosbag" type="play" name="rosbag_player" 
-          args="--clock -r 1.0 $(find irobo-project)/data/bags/$(arg bag_name).bag"/>
+          args="--clock -r 3.0 $(find irobo-project)/data/bags/$(arg bag_name).bag"/>
 
   <node pkg="rosbag" type="record" name="recorder" args="-O $(arg output_bag_name) /odometry/filtered /mocap_pose" />
 
@@ -51,6 +51,6 @@
 
   <!-- rviz and rqtplot -->
   <node pkg="rviz" type="rviz" name="rviz" required="true"/>
-  <node name="rqt_plotter" pkg="rqt_gui" type="rqt" args="-s rqt_plot /position_error"/>
+  <node pkg="rqt_plot" type="rqt_plot" name="rqt_plot" args="/position_error"/>
 
 </launch>
