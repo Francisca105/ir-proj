@@ -22,14 +22,14 @@ def main():
     while not rospy.is_shutdown():
         try:
             # rospy.Time(0) means we get the latest available transform.
-            trans = tf_buffer.lookup_transform('odom', 'mocap_laser_link', rospy.Time(0))
+            trans = tf_buffer.lookup_transform('map', 'mocap_laser_link', rospy.Time(0))
 
             # Create the PoseWithCovarianceStamped message
             pose_msg = PoseWithCovarianceStamped()
 
             # header
-            pose_msg.header.stamp = rospy.Time.now()
-            pose_msg.header.frame_id = 'odom'  # The pose is expressed in the odom frame
+            pose_msg.header.stamp = trans.header.stamp
+            pose_msg.header.frame_id = 'map'  # The pose is expressed in the map frame
 
             # pose
             pose_msg.pose.pose.position.x = trans.transform.translation.x
@@ -43,9 +43,9 @@ def main():
 
             # small covariance since this is ground truth data
             covariance = np.zeros(36)
-            covariance[0] = 0.001  # Variance in X (meters^2)
-            covariance[7] = 0.001  # Variance in Y (meters^2)
-            covariance[35] = 0.001 # Variance in Yaw (radians^2)
+            covariance[0] = 0.0001  # Variance in X (meters^2)
+            covariance[7] = 0.0001  # Variance in Y (meters^2)
+            covariance[35] = 0.0003 # Variance in Yaw (radians^2)
             pose_msg.pose.covariance = covariance.tolist()
 
             # Publish the message

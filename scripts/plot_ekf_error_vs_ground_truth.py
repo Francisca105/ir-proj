@@ -60,7 +60,7 @@ def extract_synchronized_data(bag_path: Path) -> Optional[Dict[str, Any]]:
         gt_time_keys = list(gt_poses.keys())
 
         with rosbag.Bag(bag_path, 'r') as bag:
-            for _, msg, _ in bag.read_messages(topics=['/odometry/filtered']):
+            for _, msg, _ in bag.read_messages(topics=['/odometry/filtered/global']):
                 est_time_key = msg.header.stamp.to_nsec()
 
                 # Find the closest ground truth timestamp by minimizing the absolute difference.

@@ -1,0 +1,52 @@
+<launch>
+  <param name="/use_sim_time" value="true"/>
+
+  <arg name="model" default="waffle_pi"/>
+  <arg name="bag_name" default="fixed_slam_easy_filtered" doc="Name of the bag file to play"/>
+  <arg name="mode" default="laser" doc="Localization mode: 'laser' (fuses AMCL) or 'mocap' (fuses mocap pose) for the global EKF"/>
+  <arg name="map_file" default="$(find irobo-project)/data/maps/dataset_map.yaml" />
+
+  <include file="$(find turtlebot3_bringup)/launch/turtlebot3_remote.launch">
+    <arg name="model" value="$(arg model)" />
+  </include>
+
+  <node name="map_server" pkg="map_server" type="map_server" args="$(arg map_file)" />
+
+  <node pkg="rosbag" type="play" name="rosbag_player" required="true"
+        args="--clock -r 1.0 $(find irobo-project)/data/bags/$(arg bag_name).bag"/>
+
+  <node pkg="tf" type="static_transform_publisher" name="mocap_to_map"
+      args="0.935 1.34 -0.023 0.001 -0.003 0.737 0.676 mocap map 100" />
+
+  <node pkg="irobo-project" type="imu_corrector.py" name="imu_corrector_node" output="screen" />
+  <node name="odom_covariance_modifier" pkg="irobo-project" type="odom_covariance_modifier.py" output="screen" />
+  <node name="imu_covariance_modifier" pkg="irobo-project" type="imu_covariance_modifier.py" output="screen" />
+
+  <rosparam command="load" file="$(find irobo-project)/config/dataset_ekf_$(arg mode).yaml" />
+
+  <group if="$(eval arg('mode') == 'laser')">
+    <node name="amcl" pkg="amcl" type="amcl" output="screen" clear_params="true">
+      <rosparam file="$(find irobo-project)/config/dataset_amcl.yaml" command="load" />
+    </node>
+  </group>
+
+  <node pkg="robot_localization" type="ekf_localization_node" name="ekf_local" clear_params="true">
+    <remap from="odometry/filtered" to="odometry/filtered/local"/>
+  </node>
+  <node pkg="robot_localization" type="ekf_localization_node" name="ekf_global" clear_params="true">
+    <remap from="odometry/filtered" to="odometry/filtered/global"/>
+  </node>
+
+  <node name="laser_tf_to_pose" pkg="irobo-project" type="mocap_laser_link_tf_to_ground_truth_pose.py" output="screen" />
+  <node name="ground_truth_to_path" pkg="irobo-project" type="ground_truth_to_path.py" output="screen" />
+  <node name="estimated_pose_to_path" pkg="irobo-project" type="estimated_pose_to_path.py" output="screen" />
+  <node name="position_error_publisher" pkg="irobo-project" type="position_error_publisher.py" output="screen" />
+
+  <node pkg="rosbag" type="record" name="recorder"
+        args="-O $(find irobo-project)/data/bags/plot_ekf_$(arg mode).bag /odometry/filtered/global /mocap_pose" />
+
+  <arg name="rviz_config_file" default="$(find irobo-project)/rviz/dataset_$(arg mode)_rviz_config.rviz" />
+  <node pkg="rviz" type="rviz" name="rviz" args="-d $(arg rviz_config_file)" required="true"/>
+  <node pkg="rqt_plot" type="rqt_plot" name="rqt_plot" args="/position_error"/>
+
+</launch>

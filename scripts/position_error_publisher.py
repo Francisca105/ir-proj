@@ -16,7 +16,7 @@ class PositionErrorPublisher:
 
         # Subscribers using message_filters to synchronize topics
         gt_pose_sub = message_filters.Subscriber('/mocap_pose', PoseWithCovarianceStamped)
-        ekf_pose_sub = message_filters.Subscriber('/odometry/filtered', Odometry)
+        ekf_pose_sub = message_filters.Subscriber('/odometry/filtered/global', Odometry)
 
         # Synchronize the topics by their timestamps
         self.ts = message_filters.ApproximateTimeSynchronizer(

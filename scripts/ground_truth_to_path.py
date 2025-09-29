@@ -9,7 +9,7 @@ class PoseToPath:
         self.path_pub = rospy.Publisher('/ground_truth_path', Path, queue_size=10)
         rospy.Subscriber('/mocap_pose', PoseWithCovarianceStamped, self.pose_callback)
         self.path = Path()
-        self.path.header.frame_id = "odom"
+        self.path.header.frame_id = "map"
 
     def pose_callback(self, msg):
         pose = PoseStamped()

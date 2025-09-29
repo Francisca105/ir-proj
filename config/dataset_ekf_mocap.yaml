@@ -1,0 +1,73 @@
+# Local EKF - odom frame, smooth odometry
+ekf_local:
+  frequency: 30.0
+  two_d_mode: true
+  publish_tf: true
+
+  odom_frame: odom
+  base_link_frame: base_footprint
+  world_frame: odom
+
+  odom0: /odom_with_covariances
+  odom0_config: [false, false, false,
+           false, false, false,
+           true, true,  false,
+           false, false, false,
+           false, false, false]
+  odom0_differential: false
+
+  imu0: /imu_corrected_with_covariances
+  imu0_config: [false, false, false,
+          false,  false,  false,
+          false, false, false,
+          false,  false,  true,
+          false, false, false]
+  imu0_differential: false
+  imu0_remove_gravitational_acceleration: true
+
+# Global EKF - map frame, ground truth corrections
+ekf_global:
+  frequency: 30.0
+  two_d_mode: true
+  publish_tf: true
+
+  # Frames
+  map_frame: map
+  odom_frame: odom
+  base_link_frame: base_footprint
+  world_frame: map
+
+  odom0: /odometry/filtered/local
+  odom0_config: [false, false, false,
+                 false, false, false,
+                 true, true, false,
+                 false, false, true,
+                 false, false, false]
+  odom0_differential: false
+
+  pose0: /mocap_pose # Ground truth at 1hz
+  pose0_config: [true, true, false,
+                 false, false, true,
+                 false, false, false,
+                 false, false, false,
+                 false, false, false]
+  pose0_differential: false
+
+  process_noise_covariance: [
+    #   X,    Y,    Z,    R,    P,    Y,   VX,   VY,   VZ,   VR,   VP,   VY,   AX,   AY,   AZ
+    1e-6, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  # X
+    0.0,  1e-6, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  # Y
+    0.0,  0.0,  1e-6, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  # Z
+    0.0,  0.0,  0.0,  1e-6, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0 ,  # Roll
+    0.0,  0.0,  0.0,  0.0,  1e-6, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  # Pitch
+    0.0,  0.0,  0.0,  0.0,  0.0,  1e-6, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  # Yaw
+    0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.1,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  # VX
+    0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.1,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  # VY
+    0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-6, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  # VZ
+    0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-6, 0.0,  0.0,  0.0,  0.0,  0.0,  # Vroll
+    0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-6, 0.0,  0.0,  0.0,  0.0,  # Vpitch
+    0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.2, 0.0,  0.0,  0.0,  # Vyaw
+    0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-6, 0.0,  0.0,  # AX
+    0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-6, 0.0,  # AY
+    0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-6   # AZ
+  ]

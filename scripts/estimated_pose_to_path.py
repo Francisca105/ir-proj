@@ -7,9 +7,9 @@ class OdomToPath:
     def __init__(self):
         rospy.init_node('estimated_pose_to_path')
         self.path_pub = rospy.Publisher('/estimated_path', Path, queue_size=10)
-        rospy.Subscriber('/odometry/filtered', Odometry, self.odom_callback)
+        rospy.Subscriber('/odometry/filtered/global', Odometry, self.odom_callback)
         self.path = Path()
-        self.path.header.frame_id = "odom"
+        self.path.header.frame_id = "map"
 
     def odom_callback(self, msg):
         pose = PoseStamped()

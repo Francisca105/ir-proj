@@ -1,0 +1,28 @@
+<launch>
+  <param name="/use_sim_time" value="true"/>
+
+  <!-- Arguments -->
+  <arg name="model" default="waffle_pi"/>
+    <arg name="bag_name" default="lab_kidnap_across_room"/>
+
+  <!-- Map server -->
+  <arg name="map_file" default="$(find irobo-project)/data/maps/lab_map.yaml" />
+  <node name="map_server" pkg="map_server" type="map_server" args="$(arg map_file)" />
+
+  <!-- TF -->
+    <node pkg="tf" type="static_transform_publisher" name="map_to_odom"
+      args="0 0 0 0 0 0 1 odom map 100" />
+  <!-- ROSBAG playing -->
+  <node pkg="rosbag" type="play" name="rosbag_player" 
+          args="--clock -r 3.0 -l $(find irobo-project)/data/bags/$(arg bag_name).bag"/>
+
+  <!-- AMCL-->
+  <node name="amcl" pkg="amcl" type="amcl" output="screen">
+    <rosparam file="$(find irobo-project)/config/lab_amcl.yaml" command="load" />
+  </node>
+
+  <!-- rviz -->
+  <arg name="rviz_config_file" default="$(find irobo-project)/rviz/lab_rviz_config.rviz" />
+  <node pkg="rviz" type="rviz" name="rviz" args="-d $(arg rviz_config_file)" required="true"/>
+
+</launch>
