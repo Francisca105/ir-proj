@@ -11,6 +11,7 @@ Panels:
         - /Local Map1/Planner1
         - /Marker1
         - /MarkerArray1
+        - /MarkerArray2
       Splitter Ratio: 0.5
     Tree Height: 798
   - Class: rviz/Selection
@@ -301,20 +302,28 @@ Visualization Manager:
         grid_lines: true
       Queue Size: 100
       Value: true
-    - Class: rviz/MarkerArray
-      Enabled: true
-      Marker Topic: /q_learning/action_markers
-      Name: MarkerArray
-      Namespaces:
-        action_history: true
-      Queue Size: 100
-      Value: true
     - Class: rviz/Marker
       Enabled: true
       Marker Topic: /q_learning/goal_marker
       Name: Marker
       Namespaces:
         goal_location: true
+      Queue Size: 100
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Marker Topic: /q_learning/policy_viz
+      Name: MarkerArray
+      Namespaces:
+        q_policy: true
+      Queue Size: 100
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Marker Topic: /q_learning/action_path
+      Name: MarkerArray
+      Namespaces:
+        {}
       Queue Size: 100
       Value: true
   Enabled: true
