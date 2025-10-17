@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-
-
 """
-mudei a versao de python para 3, se n tiveres a 3 muda de volta ig xD
-
 q_learning_agent_final.py
 
 A ROS node implementing a robust Q-learning agent for a TurtleBot3 in Gazebo.
