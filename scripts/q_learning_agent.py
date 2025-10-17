@@ -45,18 +45,18 @@ class QLearningAgent:
         self.mode = mode
 
         # === World and Goal Definition ===
-        self.start_x = -1.5  # Default initial robot x position (meters).
-        self.start_y = 5.5  # Default initial robot y position (meters).
-        self.start_yaw = - math.pi / 2  # Default initial robot orientation (radians).
+        self.start_x = 3.5  # Default initial robot x position (meters).
+        self.start_y = 0.5  # Default initial robot y position (meters).
+        self.start_yaw = math.pi / 2  # Default initial robot orientation (radians).
 
         self.goal_x = 3.5  # Target x position for the goal (meters).
         self.goal_y = 2.5  # Target y position for the goal (meters).
 
-        self.collision_distance = 0.15  # Abort if an obstacle is closer than this (meters).
+        self.collision_distance = 0.20  # Abort if an obstacle is closer than this (meters).
 
         # === Grid and World Definition ===
         self.grid_world_origin_x = -4.0
-        self.grid_world_origin_y = -1.0
+        self.grid_world_origin_y = -0.8
         self.grid_world_width = 10.0
         self.grid_world_height = 8.0
         self.grid_cols = 10
@@ -83,14 +83,15 @@ class QLearningAgent:
         self.actions = ["forward", "turn_left", "turn_right"]  # Actions supported by execute_action
         self.alpha = 0.1  # Learning rate
         self.gamma = 0.99  # Discount factor
-        self.epsilon = 1.0  # Initial exploration rate
+        self.epsilon = 0.1  # Initial exploration rate
         self.epsilon_decay = 0.999  # Decay rate per episode
         self.min_epsilon = 0.01  # Minimum exploration rate
 
         # === Reward/Penalty System ===
         self.goal_reward = 100
         self.collision_penalty = -75
-        self.step_penalty = -1
+        self.step_penalty = -0.5
+        self.rotation_penalty = -20
 
         # === File and Data Management ===
         results_dir = 'results_qlearning'
@@ -102,6 +103,11 @@ class QLearningAgent:
 
         self.q_table = defaultdict(lambda: {action: 0.0 for action in self.actions})
         self.training_log = []
+        
+        # === Exploration Tracking ===
+        self.visited_states = defaultdict(int)  # Count visits to each state
+        self.exploration_bonus = 5.0  # Bonus reward for visiting new/rarely visited cells
+        self.exploration_decay = 0.5  # Bonus decays as: bonus / (1 + visits)^decay
 
         # === ROS State Variables ===
         self.current_pose = None
@@ -166,7 +172,7 @@ class QLearningAgent:
         try:
             angle_per_index = self.current_scan.angle_increment
             if angle_per_index == 0: return False
-            view_angle_rad = math.radians(30)
+            view_angle_rad = math.radians(180)
             indices_per_side = int((view_angle_rad / 2) / angle_per_index)
             slice1 = self.current_scan.ranges[0:indices_per_side + 1]
             slice2 = self.current_scan.ranges[-indices_per_side:]
@@ -179,7 +185,7 @@ class QLearningAgent:
             return False
         return False
 
-    def reset_simulation(self, random_start=False):
+    def reset_simulation(self, random_start=True):
         """Resets robot in Gazebo and re-initializes AMCL's pose estimate."""
 
         if random_start:
@@ -256,24 +262,7 @@ class QLearningAgent:
         twist = Twist()
         rate = rospy.Rate(50)  # 50Hz control loop.
 
-        if action == "forward":
-            current_yaw = self.get_yaw_from_pose(self.current_pose)
-            ideal_target_yaw = round(current_yaw / (math.pi / 2)) * (math.pi / 2)
-
-            start_time = rospy.Time.now()
-            while (rospy.Time.now() - start_time).to_sec() < self.forward_duration:
-                if rospy.is_shutdown(): break
-                if self.check_for_obstacles():
-                    self.cmd_vel_pub.publish(Twist())
-                    return False  # Collision during action
-
-                heading_error = normalize_angle(ideal_target_yaw - self.get_yaw_from_pose(self.current_pose))
-                twist.angular.z = self.heading_kp * heading_error
-                twist.linear.x = self.linear_speed
-                self.cmd_vel_pub.publish(twist)
-                rate.sleep()
-
-        elif "turn" in action:
+        if "turn" in action:
             current_yaw = self.get_yaw_from_pose(self.current_pose)
             angle = math.pi / 2 if action == "turn_left" else -math.pi / 2
             target_yaw = normalize_angle(current_yaw + angle)
@@ -287,6 +276,22 @@ class QLearningAgent:
                 twist.angular.z = max(-self.angular_speed, min(self.angular_speed, angular_vel))
                 self.cmd_vel_pub.publish(twist)
                 rate.sleep()
+
+        current_yaw = self.get_yaw_from_pose(self.current_pose)
+        ideal_target_yaw = round(current_yaw / (math.pi / 2)) * (math.pi / 2)
+
+        start_time = rospy.Time.now()
+        while (rospy.Time.now() - start_time).to_sec() < self.forward_duration:
+            if rospy.is_shutdown(): break
+            if self.check_for_obstacles():
+                self.cmd_vel_pub.publish(Twist())
+                return False  # Collision during action
+
+            heading_error = normalize_angle(ideal_target_yaw - self.get_yaw_from_pose(self.current_pose))
+            twist.angular.z = self.heading_kp * heading_error
+            twist.linear.x = self.linear_speed
+            self.cmd_vel_pub.publish(twist)
+            rate.sleep()
 
         self.cmd_vel_pub.publish(Twist())  # Stop the robot.
         rospy.sleep(0.2)  # Short pause after action
@@ -305,13 +310,28 @@ class QLearningAgent:
             best_actions = [action for action, q in q_values.items() if q == max_q]
             return random.choice(best_actions)
 
-    def get_reward(self, new_state, collision_occurred):
-        """Calculates the reward for the last action."""
+    def get_reward(self, new_state, collision_occurred, action):
+        """Calculates the reward for the last action, including exploration bonus."""
+        # Base rewards
         if collision_occurred:
             return self.collision_penalty
         if new_state == self.goal_state:
             return self.goal_reward
-        return self.step_penalty
+        
+        # Calculate exploration bonus for the new state
+        visit_count = self.visited_states[new_state]
+        exploration_bonus = self.exploration_bonus / (1 + visit_count) ** self.exploration_decay
+        
+        # Base penalty + exploration bonus
+        base_penalty = self.rotation_penalty if action in ["turn_left", "turn_right"] else self.step_penalty
+        
+        total_reward = base_penalty + exploration_bonus
+        
+        # Log exploration bonus for debugging (only occasionally to avoid spam)
+        if visit_count < 3:
+            rospy.logdebug(f"State {new_state}: visited {visit_count} times, bonus={exploration_bonus:.2f}")
+        
+        return total_reward
 
     def run_episode(self, max_steps=150, training=True):
         """Runs a single episode of Q-learning."""
@@ -326,6 +346,10 @@ class QLearningAgent:
 
         done, step_count, total_reward = False, 0, 0.0
         outcome = "timeout"
+        
+        # OPTION: Reset visited states per episode (encourages exploration every episode)
+        # Comment this out to keep cumulative exploration tracking across all episodes
+        # self.visited_states.clear()
 
         while not done and not rospy.is_shutdown() and step_count < max_steps:
             if current_state is None:
@@ -352,7 +376,12 @@ class QLearningAgent:
             # 3. Observe New State and Reward
             new_state = self.current_state  # Updated by pose_callback
             collision = not action_success
-            reward = self.get_reward(new_state, collision)
+            
+            # Track visited states for exploration bonus
+            if new_state is not None:
+                self.visited_states[new_state] += 1
+            
+            reward = self.get_reward(new_state, collision, action)  # Pass action to get different rewards
             total_reward += reward
 
             if new_state is None:  # Drove off-grid
