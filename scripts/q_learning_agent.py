@@ -45,17 +45,77 @@ class QLearningAgent:
 
         # === World and Goal Definition ===
         self.respawn_points = [
-            (0.5, 0.5, math.pi / 2),
-            (1.5, 0.5, math.pi / 2),
-            (2.5, 0.5, math.pi / 2),
+            # Bottom row (y=0.5) - face North toward center
+            (-1.5, 0.5, math.pi / 2),      # Left edge, face North
+            (-0.5, 0.5, math.pi / 2),      # Face North
+            (0.5, 0.5, math.pi / 2),       # Face North
+            (1.5, 0.5, math.pi / 2),       # Face North
+            (2.5, 0.5, math.pi / 2),       # Face North
+            (3.5, 0.5, math.pi / 2),       # Right edge, face North
+
+            # Row y=1.5
+            (-1.5, 1.5, 0.0),              # Left edge, face East toward center
+            #(-0.5, 1.5, math.pi / 2),
+            #(0.5, 1.5, math.pi / 2),
+            (1.5, 1.5, math.pi / 2),       # Face North
+            (2.5, 1.5, math.pi / 2),       # Face North
+            (3.5, 1.5, math.pi),           # Right edge, face West toward center
+            
+            # Row y=2.5 (goal row)
+            (-1.5, 2.5, 0.0),              # Left edge, face East toward center
+            #(-0.5, 2.5, math.pi / 2),
+            #(0.5, 2.5, math.pi / 2),
+            (1.5, 2.5, 0.0),               # Face East toward goal
+            #(2.5, 2.5, math.pi / 2),
+            #(3.5, 2.5, math.pi / 2),
+
+            # Row y=3.5
+            (-1.5, 3.5, 0.0),              # Left edge, face East toward center
+            #(-0.5, 3.5, math.pi / 2),
+            #(0.5, 3.5, math.pi / 2),
+            (1.5, 3.5, -math.pi / 2),      # Face South
+            #(2.5, 3.5, math.pi / 2),
+            (3.5, 3.5, math.pi),           # Right edge, face West toward center
+
+            # Row y=4.5
+            (-1.5, 4.5, 0.0),              # Left edge, face East toward center
+            #(-0.5, 4.5, math.pi / 2),
+            #(0.5, 4.5, math.pi / 2),
+            (1.5, 4.5, -math.pi / 2),      # Face South
+            #(2.5, 4.5, math.pi / 2),
+            #(3.5, 4.5, math.pi / 2),
+
+            # Top row (y=5.5) - face South toward center
+            (-1.5, 5.5, -math.pi / 2),     # Left edge, face South
+            (-0.5, 5.5, -math.pi / 2),     # Face South
+            (0.5, 5.5, -math.pi / 2),      # Face South
+            (1.5, 5.5, -math.pi / 2),      # Face South
+            (2.5, 5.5, -math.pi / 2),      # Face South
+            #(3.5, 5.5, math.pi / 2),
         ]
         self.goal_x = 3.5
         self.goal_y = 2.5
-        self.collision_distance = 0.20
+        self.collision_distance = 0.15  # Reduced from 0.20 to avoid false positives
+        
+        #NOTE: DISABLED - Not being used.
+        # === Lost Robot Detection (via AMCL covariance) ===
+        self.lost_covariance_threshold = 999.0  # DISABLED - set to high value
+        self.lost_time_threshold = 999.0  # DISABLED
+        self.high_covariance_start_time = None  # Track when high covariance started
+        self.current_covariance = None  # Store latest AMCL covariance
+
+        # === Stuck Detection (robot not moving) ===
+        self.stuck_distance_threshold = 0.1  # Minimum movement in 3 seconds
+        self.stuck_time_threshold = 4.0  # Seconds before declaring stuck
+        self.last_position_check_time = None  # Last time we checked position
+        self.last_position = None  # Last position (x, y) for stuck detection
+
+        self.grid_x_offset = -0.1  # Offset for grid alignment
+        self.grid_y_offset = 0.1  # Offset for grid alignment
 
         # === Grid and World Definition ===
-        self.grid_world_origin_x = -4.0
-        self.grid_world_origin_y = -0.8
+        self.grid_world_origin_x = -4.0 + self.grid_x_offset
+        self.grid_world_origin_y = -1 + self.grid_y_offset
         self.grid_world_width = 10.0
         self.grid_world_height = 8.0
         self.grid_cols = 10
@@ -92,7 +152,7 @@ class QLearningAgent:
             "east": "west",
             "west": "east"
         }
-        self.alpha = 0.1
+        self.alpha = 0.5
         self.gamma = 0.99
         self.epsilon = 0.1
         self.epsilon_decay = 0.999
@@ -134,6 +194,7 @@ class QLearningAgent:
         self.goal_marker_pub = rospy.Publisher('/q_learning/goal_marker', Marker, queue_size=1, latch=True)
         self.policy_pub = rospy.Publisher('/q_learning/policy_viz', MarkerArray, queue_size=1, latch=True)
         self.initial_pose_pub = rospy.Publisher('/initialpose', PoseWithCovarianceStamped, queue_size=10)
+        self.covariance_text_pub = rospy.Publisher('/q_learning/covariance_text', Marker, queue_size=10)
 
         rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped, self.pose_callback)
         rospy.Subscriber('/scan', LaserScan, self.scan_callback)
@@ -147,6 +208,19 @@ class QLearningAgent:
     def pose_callback(self, msg):
         self.current_pose = msg.pose.pose
         self.current_state = self.coords_to_state(self.current_pose.position.x, self.current_pose.position.y)
+        
+        # Extract position covariance (x, y, yaw uncertainty)
+        # Covariance matrix format: [x, xy, xz, xroll, xpitch, xyaw, ...]
+        # Diagonal elements: x=0, y=7, z=14, roll=21, pitch=28, yaw=35
+        cov_x = msg.pose.covariance[0]
+        cov_y = msg.pose.covariance[7]
+        cov_yaw = msg.pose.covariance[35]
+        
+        # Store as tuple for visualization
+        self.current_covariance = (cov_x, cov_y, cov_yaw)
+        
+        # Publish covariance text marker in RViz
+        self.publish_covariance_marker()
 
     def scan_callback(self, msg):
         self.current_scan = msg
@@ -170,12 +244,13 @@ class QLearningAgent:
         return tft.euler_from_quaternion([q.x, q.y, q.z, q.w])[2]
 
     def check_for_obstacles(self):
+        """Checks for obstacles within a 30-degree cone in front of the robot."""
         if self.current_scan is None:
             return False
         try:
             angle_per_index = self.current_scan.angle_increment
             if angle_per_index == 0: return False
-            view_angle_rad = math.radians(180)
+            view_angle_rad = math.radians(30)
             indices_per_side = int((view_angle_rad / 2) / angle_per_index)
             slice1 = self.current_scan.ranges[0:indices_per_side + 1]
             slice2 = self.current_scan.ranges[-indices_per_side:]
@@ -187,14 +262,85 @@ class QLearningAgent:
         except (AttributeError, IndexError, ValueError):
             return False
         return False
+    
+    def check_if_lost(self):
+        """
+        Checks if the robot has been lost (high AMCL covariance) for too long.
+        Returns True if robot should be considered lost and episode should end.
+        """
+        if self.current_covariance is None:
+            return False
+        
+        # Get max covariance from tuple (x, y, yaw)
+        max_cov = max(self.current_covariance)
+        
+        # Check if covariance is high
+        if max_cov > self.lost_covariance_threshold:
+            # Start timer if not already started
+            if self.high_covariance_start_time is None:
+                self.high_covariance_start_time = rospy.Time.now()
+                rospy.logwarn(f"High covariance detected: {max_cov:.3f} (threshold: {self.lost_covariance_threshold})")
+            else:
+                # Check how long we've been lost
+                time_lost = (rospy.Time.now() - self.high_covariance_start_time).to_sec()
+                if time_lost >= self.lost_time_threshold:
+                    rospy.logerr(f"🤷 ROBOT LOST! High covariance ({max_cov:.3f}) for {time_lost:.1f}s")
+                    return True
+        else:
+            # Covariance is good, reset timer
+            if self.high_covariance_start_time is not None:
+                rospy.loginfo(f"Covariance recovered: {max_cov:.3f}")
+            self.high_covariance_start_time = None
+        
+        return False
+
+    def check_if_stuck(self):
+        """
+        Checks if the robot is stuck (hasn't moved significantly in 3 seconds).
+        Returns True if robot should be considered stuck and episode should end.
+        """
+        if self.current_pose is None:
+            return False
+        
+        current_position = (self.current_pose.position.x, self.current_pose.position.y)
+        current_time = rospy.Time.now()
+        
+        # Initialize tracking on first call
+        if self.last_position is None or self.last_position_check_time is None:
+            self.last_position = current_position
+            self.last_position_check_time = current_time
+            return False
+        
+        # Calculate distance moved since last check
+        dx = current_position[0] - self.last_position[0]
+        dy = current_position[1] - self.last_position[1]
+        distance_moved = math.sqrt(dx**2 + dy**2)
+        time_elapsed = (current_time - self.last_position_check_time).to_sec()
+        
+        # Check if stuck (moved very little in 3 seconds)
+        if time_elapsed >= self.stuck_time_threshold:
+            if distance_moved < self.stuck_distance_threshold:
+                rospy.logerr(f"🚫 ROBOT STUCK! Moved only {distance_moved:.3f}m in {time_elapsed:.1f}s")
+                return True
+            else:
+                # Robot has moved enough, reset tracking
+                self.last_position = current_position
+                self.last_position_check_time = current_time
+        
+        return False
 
     def reset_simulation(self, random_start=True):
         if random_start:
             rospy.loginfo(f"Resetting to a random start point from list of {len(self.respawn_points)} options...")
-            x, y, yaw = random.choice(self.respawn_points)
+            base_x, base_y, base_yaw = random.choice(self.respawn_points)
+            x = base_x + self.grid_x_offset
+            y = base_y + self.grid_y_offset
+            yaw = base_yaw
         else:
             rospy.loginfo("Resetting to pre-defined start state...")
             x, y, yaw = self.respawn_points[0]
+            x += self.grid_x_offset
+            y += self.grid_y_offset
 
         rospy.loginfo(f"Resetting robot to (x={x:.2f}, y={y:.2f}, yaw={yaw:.2f})...")
         rospy.wait_for_service('/gazebo/set_model_state')
@@ -266,9 +412,23 @@ class QLearningAgent:
 
         while (rospy.Time.now() - start_time).to_sec() < self.forward_duration:
             if rospy.is_shutdown(): return False, turn_was_required
+            
+            # Check for obstacles
             if self.check_for_obstacles():
                 self.cmd_vel_pub.publish(Twist())
                 rospy.logwarn("Collision detected during forward movement.")
+                return False, turn_was_required
+            
+            # *** ADDED: Check if stuck during movement ***
+            if self.check_if_stuck():
+                self.cmd_vel_pub.publish(Twist())
+                rospy.logerr("Robot stuck during forward movement!")
+                return False, turn_was_required
+            
+            # *** ADDED: Check if lost during movement ***
+            if self.check_if_lost():
+                self.cmd_vel_pub.publish(Twist())
+                rospy.logerr("Robot lost during forward movement!")
                 return False, turn_was_required
 
             heading_error = normalize_angle(ideal_target_yaw - self.get_yaw_from_pose(self.current_pose))
@@ -319,6 +479,13 @@ class QLearningAgent:
 
         # *** ADDED: Track last action for reverse penalty ***
         last_action = None
+        
+        # *** ADDED: Reset lost detection at start of episode ***
+        self.high_covariance_start_time = None
+        
+        # *** ADDED: Reset stuck detection at start of episode ***
+        self.last_position = None
+        self.last_position_check_time = None
 
         while not done and not rospy.is_shutdown() and step_count < max_steps:
             if current_state is None:
@@ -355,6 +522,25 @@ class QLearningAgent:
             # if new_state is not None:
             #     self.visited_states[new_state] += 1
 
+            # *** MODIFIED: Check if robot is lost BEFORE calculating reward ***
+            # This allows us to treat "lost" exactly like a collision
+            is_lost = self.check_if_lost()
+            
+            if is_lost:
+                rospy.logerr("Robot declared LOST due to persistent high covariance!")
+                collision = True  # Treat lost as collision
+                outcome = "lost"
+                done = True
+            
+            # *** ADDED: Check if robot is stuck (not moving) ***
+            is_stuck = self.check_if_stuck()
+            
+            if is_stuck:
+                rospy.logerr("Robot declared STUCK (not moving)!")
+                collision = True  # Treat stuck as collision
+                outcome = "stuck"
+                done = True
+            
             reward = self.get_reward(new_state, collision, turn_was_required)
 
             # *** ADDED: Apply the reversal penalty to the reward ***
@@ -371,7 +557,7 @@ class QLearningAgent:
                 rospy.loginfo("🎉 GOAL REACHED! 🎉")
                 outcome = "goal"
                 done = True
-            elif collision:
+            elif collision and outcome not in ["lost", "stuck"]:  # Don't override "lost" or "stuck" outcome
                 rospy.logwarn("💥 COLLISION! 💥")
                 outcome = "collision"
                 done = True
@@ -443,6 +629,48 @@ class QLearningAgent:
         marker.scale.z = 0.1
         marker.color = ColorRGBA(1.0, 0.84, 0.0, 0.7)
         self.goal_marker_pub.publish(marker)
+
+    def publish_covariance_marker(self):
+        """Publish covariance as text marker in RViz above the robot."""
+        if self.current_pose is None or self.current_covariance is None:
+            return
+        
+        marker = Marker()
+        marker.header.frame_id = "base_footprint"  # Robot's frame to follow it
+        marker.header.stamp = rospy.Time.now()
+        marker.ns = "covariance_text"
+        marker.id = 0
+        marker.type = Marker.TEXT_VIEW_FACING
+        marker.action = Marker.ADD
+        marker.lifetime = rospy.Duration(0.5)  # Refresh every 0.5 seconds
+        
+        # Position above robot (in robot's frame)
+        marker.pose.position.x = 0.0
+        marker.pose.position.y = 0.0
+        marker.pose.position.z = 0.5  # 0.5m above robot
+        marker.pose.orientation.w = 1.0
+        
+        # Text scale (bigger)
+        marker.scale.z = 0.25  # Text height in meters
+        
+        # Extract covariance values
+        cov_x = self.current_covariance[0]
+        cov_y = self.current_covariance[1]
+        cov_yaw = self.current_covariance[2]
+        max_cov = max(cov_x, cov_y, cov_yaw)
+        
+        # Color based on max covariance (green<0.3, yellow<0.5, red>=0.5)
+        if max_cov < 0.3:
+            marker.color = ColorRGBA(0.0, 1.0, 0.0, 1.0)  # Green - good localization
+        elif max_cov < 0.5:
+            marker.color = ColorRGBA(1.0, 1.0, 0.0, 1.0)  # Yellow - moderate
+        else:
+            marker.color = ColorRGBA(1.0, 0.0, 0.0, 1.0)  # Red - poor/lost
+        
+        # Create text - just show max value
+        marker.text = "Cov: {:.3f}".format(max_cov)
+        
+        self.covariance_text_pub.publish(marker)
 
     def publish_policy_visualization(self, event=None):
         policy_markers = MarkerArray()
