@@ -469,10 +469,9 @@ class QLearningAgent:
             return random.choice(best_actions)
 
     def get_reward(self, new_state, collision_occurred, turn_was_required):
-        # *** MODIFIED: Removed exploration bonus ***
         if collision_occurred:
             return self.collision_penalty
-        if new_state == self.goal_state:
+        if new_state == self.goal_state or self.qr_goal_detected:
             return self.goal_reward
 
         # Start with the base step penalty
@@ -561,7 +560,7 @@ class QLearningAgent:
                 collision = True  # Treat stuck as collision
                 outcome = "stuck"
                 done = True
-            
+
             reward = self.get_reward(new_state, collision, turn_was_required)
 
             # *** ADDED: Apply the reversal penalty to the reward ***
@@ -879,7 +878,7 @@ if __name__ == '__main__':
                 current_episode_num = len(agent.training_log) + 1
                 rospy.loginfo(f"--- Starting Episode {current_episode_num}/{num_episodes} ---")
 
-                agent.reset_simulation(random_start=True)
+                agent.reset_simulation(random_start=False)
                 agent.run_episode(max_steps=150, training=True)
                 rospy.loginfo(f"Epsilon decayed to: {agent.epsilon:.3f}")
 
