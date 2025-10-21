@@ -1,0 +1,4 @@
+episode,outcome,steps,total_reward,epsilon
+1,collision,3,-97.0,0.1
+2,collision,1,-75.0,0.0999
+3,collision,1,-75.0,0.0998001

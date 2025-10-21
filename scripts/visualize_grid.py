@@ -232,7 +232,7 @@ def main():
     print(f"Creating video (this may take a moment)...")
 
     try:
-        with imageio.get_writer(video_path, mode='I', fps=2, codec='libx264', quality=8) as writer:
+        with imageio.get_writer(video_path, mode='I', fps=20, codec='libx264', quality=8) as writer:
             for filename in tqdm(frame_filenames):
                 image = imageio.imread(filename)
                 writer.append_data(image)

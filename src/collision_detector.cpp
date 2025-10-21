@@ -25,7 +25,7 @@ namespace rrt_planner {
         // Get the cost of the corresponding cell in the costmap
         unsigned char cost = costmap_->getCost(map_x, map_y);
 
-        return cost == costmap_2d::FREE_SPACE;
+        return cost < costmap_2d::INSCRIBED_INFLATED_OBSTACLE;
 
     }
 
