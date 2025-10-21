@@ -32,5 +32,6 @@
 
   <export>
     <nav_core plugin="${prefix}/rrt_planner_plugin.xml"/>
+      <gazebo_ros gazebo_model_path="${prefix}/models"/>
   </export>
 </package>

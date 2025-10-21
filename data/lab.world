@@ -589,6 +589,26 @@
       </link>
       <static>1</static>
     </model>
+    <model name="goal_qr_code_inline">
+      <static>true</static>
+      <pose>3.35 2.5 0.075 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.15 0.15 0.15</size>
+            </box>
+          </geometry>
+          <material>
+            <script>
+              <uri>file:///home/nanatsu/catkin_ws/src/rrt_planner/models/goal_qr_code/materials/scripts</uri>
+              <uri>file:///home/nanatsu/catkin_ws/src/rrt_planner/models/goal_qr_code/materials/textures</uri>
+              <name>Goal/QR</name>
+            </script>
+          </material>
+        </visual>
+      </link>
+    </model>
     <gravity>0 0 -9.8</gravity>
     <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
     <atmosphere type='adiabatic'/>

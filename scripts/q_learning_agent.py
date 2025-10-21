@@ -26,7 +26,7 @@ from sensor_msgs.msg import LaserScan
 from gazebo_msgs.srv import SetModelState
 from gazebo_msgs.msg import ModelState
 from visualization_msgs.msg import Marker, MarkerArray
-from std_msgs.msg import ColorRGBA
+from std_msgs.msg import ColorRGBA, Bool
 
 
 def normalize_angle(angle):
@@ -46,12 +46,13 @@ class QLearningAgent:
         # === World and Goal Definition ===
         self.respawn_points = [
             # Bottom row (y=0.5) - face North toward center
+            (3.5, 0.5, math.pi / 2),  # Right edge, face North
             (-1.5, 0.5, math.pi / 2),      # Left edge, face North
             (-0.5, 0.5, math.pi / 2),      # Face North
             (0.5, 0.5, math.pi / 2),       # Face North
             (1.5, 0.5, math.pi / 2),       # Face North
             (2.5, 0.5, math.pi / 2),       # Face North
-            (3.5, 0.5, math.pi / 2),       # Right edge, face North
+
 
             # Row y=1.5
             (-1.5, 1.5, 0.0),              # Left edge, face East toward center
@@ -60,7 +61,7 @@ class QLearningAgent:
             (1.5, 1.5, math.pi / 2),       # Face North
             (2.5, 1.5, math.pi / 2),       # Face North
             (3.5, 1.5, math.pi),           # Right edge, face West toward center
-            
+
             # Row y=2.5 (goal row)
             (-1.5, 2.5, 0.0),              # Left edge, face East toward center
             #(-0.5, 2.5, math.pi / 2),
@@ -187,6 +188,7 @@ class QLearningAgent:
         self.current_pose = None
         self.current_scan = None
         self.current_state = None
+        self.qr_goal_detected = False
 
         # === ROS Publishers and Subscribers ===
         self.cmd_vel_pub = rospy.Publisher('/cmd_vel', Twist, queue_size=1)
@@ -198,6 +200,7 @@ class QLearningAgent:
 
         rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped, self.pose_callback)
         rospy.Subscriber('/scan', LaserScan, self.scan_callback)
+        rospy.Subscriber('/qr_goal_detected', Bool, self.qr_callback, queue_size=1)
 
         self.publish_grid_visualization()
         self.publish_goal_marker()
@@ -224,6 +227,13 @@ class QLearningAgent:
 
     def scan_callback(self, msg):
         self.current_scan = msg
+
+    def qr_callback(self, msg):
+        # If the detector ever sends 'True', lock it in.
+        # The flag will be reset by the 'run_episode' function
+        # at the start of the next episode.
+        if msg.data == True:
+            self.qr_goal_detected = True
 
     def state_to_coords(self, state):
         row, col = state
@@ -392,6 +402,10 @@ class QLearningAgent:
             turn_was_required = True
             rospy.logdebug(f"Turning from {current_yaw:.2f} to {target_yaw:.2f}")
             while abs(normalize_angle(target_yaw - self.get_yaw_from_pose(self.current_pose))) > self.angle_tolerance:
+                if self.qr_goal_detected:
+                    rospy.loginfo("GOAL detected mid-turn. Interrupting action.")
+                    self.cmd_vel_pub.publish(Twist())  # Stop the robot
+                    return True, turn_was_required  # Report success
                 if rospy.is_shutdown(): return False, turn_was_required
                 error = normalize_angle(target_yaw - self.get_yaw_from_pose(self.current_pose))
                 angular_vel = self.heading_kp * error
@@ -411,6 +425,10 @@ class QLearningAgent:
         ideal_target_yaw = target_yaw
 
         while (rospy.Time.now() - start_time).to_sec() < self.forward_duration:
+            if self.qr_goal_detected:
+                rospy.loginfo("GOAL detected mid-move. Interrupting action.")
+                self.cmd_vel_pub.publish(Twist())  # Stop the robot
+                return True, turn_was_required  # Report success
             if rospy.is_shutdown(): return False, turn_was_required
             
             # Check for obstacles
@@ -467,6 +485,9 @@ class QLearningAgent:
         return total_reward
 
     def run_episode(self, max_steps=150, training=True):
+
+        self.qr_goal_detected = False
+
         while self.current_state is None and not rospy.is_shutdown():
             rospy.loginfo("Waiting for current state to start episode...")
             rospy.sleep(0.5)
@@ -518,9 +539,9 @@ class QLearningAgent:
             new_state = self.current_state
             collision = not action_success
 
-            # *** REMOVED: visited_states update ***
-            # if new_state is not None:
-            #     self.visited_states[new_state] += 1
+            # Give ROS 10ms to process any pending callbacks (like qr_callback)
+            # that arrived while execute_action() was blocking the thread.
+            rospy.sleep(0.01)
 
             # *** MODIFIED: Check if robot is lost BEFORE calculating reward ***
             # This allows us to treat "lost" exactly like a collision
@@ -554,7 +575,11 @@ class QLearningAgent:
                 reward = self.collision_penalty  # Ensure final Q-update gets a large penalty
                 done = True
             elif new_state == self.goal_state:
-                rospy.loginfo("🎉 GOAL REACHED! 🎉")
+                rospy.loginfo("🎉 GOAL REACHED - HARDCODED! 🎉")
+                outcome = "goal"
+                done = True
+            elif self.qr_goal_detected:
+                rospy.loginfo("🎉 GOAL REACHED - QR CODE! 🎉")
                 outcome = "goal"
                 done = True
             elif collision and outcome not in ["lost", "stuck"]:  # Don't override "lost" or "stuck" outcome

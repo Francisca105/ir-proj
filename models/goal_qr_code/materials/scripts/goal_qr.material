@@ -1,0 +1,14 @@
+material Goal/QR
+{
+  technique
+  {
+    pass
+    {
+      texture_unit
+      {
+        texture goal_qr.png
+        scale 1 1
+      }
+    }
+  }
+}
