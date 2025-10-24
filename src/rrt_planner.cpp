@@ -11,8 +11,6 @@ namespace rrt_planner {
         map_height_ = costmap_->getSizeInMetersY();
 
         // Default pgm size is too large so we hardcode sampling bounds for the lab map
-//        random_double_x.setRange(-map_width_, map_width_);
-//        random_double_y.setRange(-map_height_, map_height_);
         random_double_x.setRange(-5, 7);
         random_double_y.setRange(-3, 7);
 

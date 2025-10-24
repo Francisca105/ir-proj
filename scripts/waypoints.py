@@ -1,19 +1,12 @@
-#!/usr/bin/env python
-
 import rospy
 import actionlib
-import math
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal
 from tf.transformations import quaternion_from_euler
 from visualization_msgs.msg import Marker, MarkerArray
 from std_msgs.msg import ColorRGBA
-import time  # Used for a small delay
 
 
 def create_marker(marker_id, wp, frame_id, color):
-    """
-    Creates a SPHERE Marker message for a given waypoint.
-    """
     marker = Marker()
     marker.header.frame_id = frame_id
     marker.header.stamp = rospy.Time.now()
@@ -25,13 +18,13 @@ def create_marker(marker_id, wp, frame_id, color):
     # Set the pose of the marker
     marker.pose.position.x = wp['x']
     marker.pose.position.y = wp['y']
-    marker.pose.position.z = 0.0  # Assuming 2D navigation
+    marker.pose.position.z = 0.0
     marker.pose.orientation.x = 0.0
     marker.pose.orientation.y = 0.0
     marker.pose.orientation.z = 0.0
     marker.pose.orientation.w = 1.0
 
-    # Set the scale of the marker (e.g., 30cm sphere)
+    # Set marker scale
     marker.scale.x = 0.3
     marker.scale.y = 0.3
     marker.scale.z = 0.3
@@ -39,18 +32,13 @@ def create_marker(marker_id, wp, frame_id, color):
     # Set the color
     marker.color = color
 
-    # Set the lifetime (0 means forever)
+    # Set the lifetime (0 is forever)
     marker.lifetime = rospy.Duration(0)
 
     return marker
 
 
 def visit_waypoints():
-    """
-    Initializes the node, visualizes waypoints in RViz,
-    and sends the waypoints as goals to move_base.
-    """
-
     # 1. Initialize the ROS node
     rospy.init_node('waypoint_navigator')
 
@@ -65,7 +53,7 @@ def visit_waypoints():
     client.wait_for_server()
     rospy.loginfo("move_base action server found!")
 
-    # 5. Define your 4 hardcoded waypoints
+    # 5. Define the 4 waypoints
     waypoints = [
         {'x': -1.5, 'y': 0.5, 'yaw': 1.57},
         {'x': -1.5, 'y': 4, 'yaw': -1.57},
@@ -77,8 +65,8 @@ def visit_waypoints():
     frame_id = "map"
 
     # Define colors
-    COLOR_RED = ColorRGBA(1.0, 0.0, 0.0, 1.0)  # Opaque Red
-    COLOR_GREEN = ColorRGBA(0.0, 1.0, 0.0, 1.0)  # Opaque Green
+    COLOR_RED = ColorRGBA(1.0, 0.0, 0.0, 1.0)
+    COLOR_GREEN = ColorRGBA(0.0, 1.0, 0.0, 1.0)
 
     # 6. Prepare the initial MarkerArray
     marker_array = MarkerArray()

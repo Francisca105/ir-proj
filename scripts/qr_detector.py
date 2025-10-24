@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 import rospy
 import cv2
 import pyzbar.pyzbar as pyzbar
@@ -12,19 +10,17 @@ class QRDetector:
     def __init__(self):
         rospy.init_node('qr_detector', anonymous=True)
 
-        # --- Parameters ---
-        # The text content of your goal QR code
+        # QR text
         self.goal_qr_content = rospy.get_param("~qr_content", "GOAL")
         # The minimum pixel width/height to consider "at goal"
         self.size_threshold = rospy.get_param("~size_threshold", 120)
         # Camera topic
         self.image_topic = rospy.get_param("~image_topic", "/camera/rgb/image_raw")
 
-        # --- Internal ---
         self.bridge = CvBridge()
         self.last_detection_status = False
 
-        # --- Publishers & Subscribers ---
+        # Publishers and subscribers
         # We latch the publisher so a new subscriber always gets the last msg
         self.goal_pub = rospy.Publisher('/qr_goal_detected', Bool, queue_size=1, latch=True)
         self.image_sub = rospy.Subscriber(self.image_topic, Image, self.image_callback)
@@ -54,8 +50,6 @@ class QRDetector:
                 rospy.logdebug(f"Found goal QR, size: {w}x{h}")
                 if w >= self.size_threshold or h >= self.size_threshold:
                     goal_found = True
-                    # Optional: Draw a box on the image for debugging
-                    # cv2.rectangle(cv_image, (x, y), (x + w, y + h), (0, 255, 0), 2)
                     break
 
         # Only publish if the status changes

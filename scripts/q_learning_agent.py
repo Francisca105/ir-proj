@@ -1,13 +1,3 @@
-#!/usr/bin/env python3
-
-"""
-A ROS node to train and run a Q-learning agent for robot navigation.
-
-This version uses absolute actions (North, South, East, West) to
-create a Markovian state representation (row, col) and abstracts
-the turning/moving logic into the execute_action function.
-"""
-
 import rospy
 import tf.transformations as tft
 import math
@@ -20,7 +10,6 @@ import sys
 from datetime import datetime
 from collections import defaultdict
 
-# ROS Messages and Services
 from geometry_msgs.msg import Twist, PoseWithCovarianceStamped, Pose, Point
 from sensor_msgs.msg import LaserScan
 from gazebo_msgs.srv import SetModelState
@@ -30,20 +19,17 @@ from std_msgs.msg import ColorRGBA, Bool
 
 
 def normalize_angle(angle):
-    """Normalize an angle to the range [-pi, pi]."""
     return (angle + math.pi) % (2 * math.pi) - math.pi
 
 
 class QLearningAgent:
-    """Implements a Q-learning agent using robust, absolute movement primitives."""
-
     def __init__(self, mode="train"):
         rospy.init_node('q_learning_agent', anonymous=True)
         rospy.on_shutdown(self.shutdown)
 
         self.mode = mode
 
-        # === World and Goal Definition ===
+        # World and Goal Definition
         self.respawn_points = [
             # Bottom row (y=0.5) - face North toward center
             (3.5, 0.5, math.pi / 2),  # Right edge, face North
@@ -52,7 +38,6 @@ class QLearningAgent:
             (0.5, 0.5, math.pi / 2),       # Face North
             (1.5, 0.5, math.pi / 2),       # Face North
             (2.5, 0.5, math.pi / 2),       # Face North
-
 
             # Row y=1.5
             (-1.5, 1.5, 0.0),              # Left edge, face East toward center
@@ -99,13 +84,13 @@ class QLearningAgent:
         self.collision_distance = 0.15  # Reduced from 0.20 to avoid false positives
         
         #NOTE: DISABLED - Not being used.
-        # === Lost Robot Detection (via AMCL covariance) ===
+        # Lost Robot Detection (via AMCL covariance)
         self.lost_covariance_threshold = 999.0  # DISABLED - set to high value
         self.lost_time_threshold = 999.0  # DISABLED
         self.high_covariance_start_time = None  # Track when high covariance started
         self.current_covariance = None  # Store latest AMCL covariance
 
-        # === Stuck Detection (robot not moving) ===
+        # Stuck Detection (robot not moving)
         self.stuck_distance_threshold = 0.1  # Minimum movement in 3 seconds
         self.stuck_time_threshold = 4.0  # Seconds before declaring stuck
         self.last_position_check_time = None  # Last time we checked position
@@ -114,7 +99,7 @@ class QLearningAgent:
         self.grid_x_offset = -0.1  # Offset for grid alignment
         self.grid_y_offset = 0.1  # Offset for grid alignment
 
-        # === Grid and World Definition ===
+        # Grid and World Definition
         self.grid_world_origin_x = -4.0 + self.grid_x_offset
         self.grid_world_origin_y = -1 + self.grid_y_offset
         self.grid_world_width = 10.0
@@ -131,14 +116,14 @@ class QLearningAgent:
             return
         rospy.loginfo(f"Grid setup: {self.grid_rows}x{self.grid_cols} cells. Goal state: {self.goal_state}")
 
-        # === Robot Control Parameters ===
+        # Robot control parameters
         self.linear_speed = 0.15
         self.angular_speed = 0.5
         self.forward_duration = self.cell_width / self.linear_speed
         self.heading_kp = 1.5
         self.angle_tolerance = 0.05
 
-        # === Q-Learning Hyperparameters ===
+        # Q-Learning hyperparameters
         self.actions = ["north", "south", "east", "west"]
         self.action_to_yaw = {
             "north": math.pi / 2,
@@ -146,7 +131,7 @@ class QLearningAgent:
             "east": 0.0,
             "west": math.pi
         }
-        # *** ADDED: Opposite action mapping for penalty ***
+        # Opposite action mapping for penalty
         self.opposite_action = {
             "north": "south",
             "south": "north",
@@ -159,15 +144,14 @@ class QLearningAgent:
         self.epsilon_decay = 0.999
         self.min_epsilon = 0.01
 
-        # === Reward/Penalty System ===
+        # Reward/penalties
         self.goal_reward = 100
         self.collision_penalty = -75
         self.step_penalty = -1.0
         self.turn_penalty = -5.0
-        # *** ADDED: Penalty for reversing direction ***
         self.reverse_penalty = -10.0
 
-        # === File and Data Management ===
+        # Other
         results_dir = 'results_qlearning'
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         self.run_dir = os.path.join(results_dir, timestamp)
@@ -179,18 +163,13 @@ class QLearningAgent:
         self.q_table = defaultdict(lambda: {action: 0.0 for action in self.actions})
         self.training_log = []
 
-        # === REMOVED: Exploration Tracking ===
-        # self.visited_states = defaultdict(int)
-        # self.exploration_bonus = 5.0
-        # self.exploration_decay = 0.5
-
-        # === ROS State Variables ===
+        # ROS state vars
         self.current_pose = None
         self.current_scan = None
         self.current_state = None
         self.qr_goal_detected = False
 
-        # === ROS Publishers and Subscribers ===
+        # Publishers/subscribers
         self.cmd_vel_pub = rospy.Publisher('/cmd_vel', Twist, queue_size=1)
         self.grid_pub = rospy.Publisher('/q_learning/grid', Marker, queue_size=1, latch=True)
         self.goal_marker_pub = rospy.Publisher('/q_learning/goal_marker', Marker, queue_size=1, latch=True)
@@ -213,8 +192,6 @@ class QLearningAgent:
         self.current_state = self.coords_to_state(self.current_pose.position.x, self.current_pose.position.y)
         
         # Extract position covariance (x, y, yaw uncertainty)
-        # Covariance matrix format: [x, xy, xz, xroll, xpitch, xyaw, ...]
-        # Diagonal elements: x=0, y=7, z=14, roll=21, pitch=28, yaw=35
         cov_x = msg.pose.covariance[0]
         cov_y = msg.pose.covariance[7]
         cov_yaw = msg.pose.covariance[35]
@@ -229,9 +206,7 @@ class QLearningAgent:
         self.current_scan = msg
 
     def qr_callback(self, msg):
-        # If the detector ever sends 'True', lock it in.
-        # The flag will be reset by the 'run_episode' function
-        # at the start of the next episode.
+        # If the detector ever sends 'True', lock it in, we're done.
         if msg.data == True:
             self.qr_goal_detected = True
 
@@ -254,7 +229,6 @@ class QLearningAgent:
         return tft.euler_from_quaternion([q.x, q.y, q.z, q.w])[2]
 
     def check_for_obstacles(self):
-        """Checks for obstacles within a 30-degree cone in front of the robot."""
         if self.current_scan is None:
             return False
         try:
@@ -274,10 +248,6 @@ class QLearningAgent:
         return False
     
     def check_if_lost(self):
-        """
-        Checks if the robot has been lost (high AMCL covariance) for too long.
-        Returns True if robot should be considered lost and episode should end.
-        """
         if self.current_covariance is None:
             return False
         
@@ -305,10 +275,6 @@ class QLearningAgent:
         return False
 
     def check_if_stuck(self):
-        """
-        Checks if the robot is stuck (hasn't moved significantly in 3 seconds).
-        Returns True if robot should be considered stuck and episode should end.
-        """
         if self.current_pose is None:
             return False
         
@@ -437,13 +403,13 @@ class QLearningAgent:
                 rospy.logwarn("Collision detected during forward movement.")
                 return False, turn_was_required
             
-            # *** ADDED: Check if stuck during movement ***
+            # Check if stuck during movement
             if self.check_if_stuck():
                 self.cmd_vel_pub.publish(Twist())
                 rospy.logerr("Robot stuck during forward movement!")
                 return False, turn_was_required
             
-            # *** ADDED: Check if lost during movement ***
+            # Check if lost during movement
             if self.check_if_lost():
                 self.cmd_vel_pub.publish(Twist())
                 rospy.logerr("Robot lost during forward movement!")
@@ -497,13 +463,13 @@ class QLearningAgent:
         done, step_count, total_reward = False, 0, 0.0
         outcome = "timeout"
 
-        # *** ADDED: Track last action for reverse penalty ***
+        # Track last action for reverse penalty
         last_action = None
         
-        # *** ADDED: Reset lost detection at start of episode ***
+        # Reset lost detection at start of episode
         self.high_covariance_start_time = None
         
-        # *** ADDED: Reset stuck detection at start of episode ***
+        # Reset stuck detection at start of episode
         self.last_position = None
         self.last_position_check_time = None
 
@@ -523,7 +489,7 @@ class QLearningAgent:
                 else:
                     action = max(q_values, key=q_values.get)
 
-            # *** ADDED: Check for 180-degree reversal penalty ***
+            # Check for 180-degree reversal penalty
             reverse_penalty = 0.0
             if last_action is not None and action == self.opposite_action[last_action]:
                 reverse_penalty = self.reverse_penalty
@@ -542,8 +508,6 @@ class QLearningAgent:
             # that arrived while execute_action() was blocking the thread.
             rospy.sleep(0.01)
 
-            # *** MODIFIED: Check if robot is lost BEFORE calculating reward ***
-            # This allows us to treat "lost" exactly like a collision
             is_lost = self.check_if_lost()
             
             if is_lost:
@@ -552,7 +516,7 @@ class QLearningAgent:
                 outcome = "lost"
                 done = True
             
-            # *** ADDED: Check if robot is stuck (not moving) ***
+            # Check if robot is stuck (not moving)
             is_stuck = self.check_if_stuck()
             
             if is_stuck:
@@ -563,7 +527,7 @@ class QLearningAgent:
 
             reward = self.get_reward(new_state, collision, turn_was_required)
 
-            # *** ADDED: Apply the reversal penalty to the reward ***
+            # Apply the reversal penalty to the reward
             reward += reverse_penalty
 
             total_reward += reward
@@ -615,7 +579,7 @@ class QLearningAgent:
             self.epsilon = max(self.min_epsilon, self.epsilon * self.epsilon_decay)
         return outcome
 
-    # === Visualization Methods ===
+    # Visualization Methods
 
     def publish_grid_visualization(self, event=None):
         grid_marker = Marker()
@@ -655,7 +619,6 @@ class QLearningAgent:
         self.goal_marker_pub.publish(marker)
 
     def publish_covariance_marker(self):
-        """Publish covariance as text marker in RViz above the robot."""
         if self.current_pose is None or self.current_covariance is None:
             return
         
@@ -711,7 +674,7 @@ class QLearningAgent:
             max_q = actions[best_action]
             x_center, y_center = self.state_to_coords(state)
 
-            # --- 1. Arrow Marker (for the action) ---
+            # Arrow Marker (for the action)
             arrow_marker = Marker()
             arrow_marker.header.frame_id = "map"
             arrow_marker.header.stamp = rospy.Time.now()
@@ -737,7 +700,7 @@ class QLearningAgent:
             arrow_marker.pose.orientation.x, arrow_marker.pose.orientation.y, arrow_marker.pose.orientation.z, arrow_marker.pose.orientation.w = q
             policy_markers.markers.append(arrow_marker)
 
-            # --- 2. Text Marker (for the Q-value) ---
+            # Text Marker (for the Q-value)
             text_marker = Marker()
             text_marker.header.frame_id = "map"
             text_marker.header.stamp = rospy.Time.now()
@@ -758,13 +721,10 @@ class QLearningAgent:
 
         self.policy_pub.publish(policy_markers)
 
-    # === Data and Shutdown Methods ===
+    # Data and Shutdown Methods
 
     def save_q_table(self, episode_num):
-        """
-        Saves the Q-table and grid metadata to a pickle file
-        for a specific episode.
-        """
+
         metadata = {
             'grid_world_origin_x': self.grid_world_origin_x,
             'grid_world_origin_y': self.grid_world_origin_y,

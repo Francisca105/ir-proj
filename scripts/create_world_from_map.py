@@ -8,7 +8,6 @@ from xml.dom import minidom
 
 
 def parse_arguments():
-    """Parses command-line arguments."""
     parser = argparse.ArgumentParser(description="Generate a Gazebo world with boxes from a PGM map.")
     parser.add_argument("--pgm-file", required=True, help="Path to the .pgm map file.")
     parser.add_argument("--yaml-file", required=True, help="Path to the .yaml map metadata file.")
@@ -20,7 +19,6 @@ def parse_arguments():
 
 
 def parse_rgb(rgb_string):
-    """Converts an 'R,G,B' string to a tuple of integers."""
     try:
         r, g, b = map(int, rgb_string.split(','))
         return (r, g, b)
@@ -29,7 +27,6 @@ def parse_rgb(rgb_string):
 
 
 def rgb_to_grayscale(rgb_tuple):
-    """Converts an RGB tuple to a single grayscale value using luminosity formula."""
     # Standard formula for converting RGB to grayscale (Luminosity method)
     # Y = 0.299*R + 0.587*G + 0.114*B
     r, g, b = rgb_tuple
@@ -37,7 +34,7 @@ def rgb_to_grayscale(rgb_tuple):
 
 
 def find_rectangles(image, target_gray_value, num_rects_to_find):
-    """Finds non-touching rectangles of a specific color in the image."""
+    """Find non-touching rectangles of a specific color in the image."""
     height, width = image.shape
     visited = np.zeros((height, width), dtype=bool)
     found_rectangles = []
@@ -89,7 +86,7 @@ def find_rectangles(image, target_gray_value, num_rects_to_find):
 
 
 def generate_gazebo_world(rectangles_px, map_info, image_shape, box_height, output_path):
-    """Generates the Gazebo .world file from rectangle data."""
+    """Generate the Gazebo .world file from rectangle data."""
     # Get map parameters
     resolution = map_info['resolution']
     origin = map_info['origin']
@@ -99,9 +96,7 @@ def generate_gazebo_world(rectangles_px, map_info, image_shape, box_height, outp
     sdf = ET.Element('sdf', version='1.6')
     world = ET.SubElement(sdf, 'world', name='default')
 
-    # --- FIX START ---
-    # Add basic lighting and physics (Corrected Method)
-    # We must create the parent element first, then create the child and set its text.
+    # Add basic lighting and physics
     include_sun = ET.SubElement(world, 'include')
     uri_sun = ET.SubElement(include_sun, 'uri')
     uri_sun.text = 'model://sun'
@@ -109,7 +104,6 @@ def generate_gazebo_world(rectangles_px, map_info, image_shape, box_height, outp
     include_ground = ET.SubElement(world, 'include')
     uri_ground = ET.SubElement(include_ground, 'uri')
     uri_ground.text = 'model://ground_plane'
-    # --- FIX END ---
 
     # Process each rectangle
     for i, (min_c, min_r, max_c, max_r) in enumerate(rectangles_px):
@@ -157,7 +151,6 @@ def generate_gazebo_world(rectangles_px, map_info, image_shape, box_height, outp
 
         ET.SubElement(model, 'static').text = 'true'
 
-    # Write to file with pretty printing
     xml_string = ET.tostring(sdf, 'utf-8')
     pretty_xml = minidom.parseString(xml_string).toprettyxml(indent="  ")
 
@@ -166,7 +159,6 @@ def generate_gazebo_world(rectangles_px, map_info, image_shape, box_height, outp
 
 
 def main():
-    """Main execution function."""
     args = parse_arguments()
 
     # 1. Load map metadata

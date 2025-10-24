@@ -1,19 +1,3 @@
-#!/usr/bin/env python3
-
-"""
-Q-Table Visualization Script
-
-This script loads the .pkl files saved by 'q_learning_agent.py',
-generates a PNG of the final policy, and an MP4 video of the
-policy's evolution over all episodes.
-
-Updates:
-- Colors the cell background based on the max Q-value.
-- Arrow and text color (black/white) contrasts with the background.
-- Q-value text is in the upper-left corner.
-- Generates an .mp4 video instead of a .gif.
-"""
-
 import os
 import sys
 import glob
@@ -22,17 +6,13 @@ import argparse
 import shutil
 from tqdm import tqdm
 
-# Import visualization libraries
-import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 import matplotlib.colors as mcolors
-import imageio.v2 as imageio  # Use v2 for modern imageio
+import imageio.v2 as imageio
 
 
 def get_contrast_color(rgba_color):
-    """Calculates luminance and returns black or white for contrast."""
-    # RGB values are 0-1
     r, g, b, _ = rgba_color
     luminance = 0.299 * r + 0.587 * g + 0.114 * b
     return 'black' if luminance > 0.5 else 'white'
@@ -93,22 +73,22 @@ def draw_policy(ax, q_table, metadata, episode_num, norm, cmap):
         cell_center_x = cell_x + 0.5 * cell_w
         cell_center_y = cell_y + 0.5 * cell_h
 
-        # --- 1. Color the cell background ---
+        # 1. Color the cell background
         cell_color_rgba = cmap(norm(max_q))
         ax.add_patch(patches.Rectangle((cell_x, cell_y), cell_w, cell_h,
                                        facecolor=cell_color_rgba, alpha=0.8, zorder=2))
 
-        # --- 2. Get contrast color for text/arrow ---
+        # 2. Get contrast color for text/arrow
         contrast_color = get_contrast_color(cell_color_rgba)
 
-        # --- 3. Draw Arrow ---
+        # 3. Draw Arrow
         dx, dy = action_vectors[best_action]
         ax.arrow(cell_center_x - dx * 0.2, cell_center_y - dy * 0.2,
                  dx, dy,
                  head_width=0.2 * cell_w, color=contrast_color,
                  length_includes_head=True, zorder=3)
 
-        # --- 4. Draw Text (Q-value) in upper-left ---
+        # 4. Draw Text (Q-value) in upper-left
         text_x = cell_x + 0.05 * cell_w  # 5% padding from left
         text_y = cell_y + 0.95 * cell_h  # 5% padding from top
         ax.text(text_x, text_y, f"{max_q:.0f}",
