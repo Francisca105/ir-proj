@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import rospy
 from nav_msgs.msg import Path
 from geometry_msgs.msg import PoseWithCovarianceStamped, PoseStamped
