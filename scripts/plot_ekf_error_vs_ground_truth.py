@@ -133,7 +133,7 @@ def plot_error_with_uncertainty(data: Dict[str, Any], output_path: Path, ymax_li
     # Plot the absolute position error on top.
     ax.plot(ts, err, label="Absolute Position Error", color="#0072B2", linewidth=2.0)
 
-    ax.set_title(f"EKF Position Error Analysis: {data['name']}", weight='bold')
+    #ax.set_title(f"EKF Position Error Analysis: {data['name']}", weight='bold')
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Position Error (m)")
     ax.set_xlim(0, ts[-1])

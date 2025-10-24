@@ -6,7 +6,7 @@ ekf_local:
 
   odom_frame: odom
   base_link_frame: base_footprint
-  world_frame: odom
+  world_fworld_framerame: odom
 
   odom0: /odom_with_covariances
   odom0_config: [false, false, false,
@@ -54,7 +54,7 @@ ekf_global:
   pose0_differential: false
 
   process_noise_covariance: [
-    #   X,    Y,    Z,    R,    P,    Y,   VX,   VY,   VZ,   VR,   VP,   VY,   AX,   AY,   AZ
+    #   X,    Y,    Z,    R,    P,    Y,   VX,   VY,   VZ,   VR,   hVP,   VY,   AX,   AY,   AZ
     1e-6, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  # X
     0.0,  1e-6, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  # Y
     0.0,  0.0,  1e-6, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  # Z
