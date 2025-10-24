@@ -878,7 +878,7 @@ if __name__ == '__main__':
                 current_episode_num = len(agent.training_log) + 1
                 rospy.loginfo(f"--- Starting Episode {current_episode_num}/{num_episodes} ---")
 
-                agent.reset_simulation(random_start=False)
+                agent.reset_simulation(random_start=True)
                 agent.run_episode(max_steps=150, training=True)
                 rospy.loginfo(f"Epsilon decayed to: {agent.epsilon:.3f}")
 
@@ -891,7 +891,7 @@ if __name__ == '__main__':
             q_table_file = args.q_table_file
             if agent.load_q_table(q_table_file):
                 rospy.loginfo("--- Running learned policy (Epsilon=0) ---")
-                agent.reset_simulation(random_start=False)
+                agent.reset_simulation(random_start=True)
                 agent.run_episode(max_steps=150, training=False)
                 rospy.loginfo("--- Policy demonstration finished. ---")
             else:

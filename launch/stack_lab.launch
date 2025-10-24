@@ -19,7 +19,7 @@
 
   <node pkg="map_server" name="map_server" type="map_server" args="$(arg map_file)"/>
 
-  <include file="$(find turtlebot3_navigation)/launch/amcl.launch">
+  <include file="$(find rrt_planner)/launch/amcl_lab.launch">
     <arg name="initial_pose_x" value="$(arg x_pos)"/>
     <arg name="initial_pose_y" value="$(arg y_pos)"/>
     <arg name="initial_pose_a" value="$(arg yaw_pos)"/>

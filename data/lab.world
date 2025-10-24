@@ -601,8 +601,8 @@
           </geometry>
           <material>
             <script>
-              <uri>file:///home/nanatsu/catkin_ws/src/rrt_planner/models/goal_qr_code/materials/scripts</uri>
-              <uri>file:///home/nanatsu/catkin_ws/src/rrt_planner/models/goal_qr_code/materials/textures</uri>
+              <uri>file:///home/martaur/catkin_ws/src/rrt_planner/models/goal_qr_code/materials/scripts</uri>
+              <uri>file:///home/martaur/catkin_ws/src/rrt_planner/models/goal_qr_code/materials/textures</uri>
               <name>Goal/QR</name>
             </script>
           </material>
